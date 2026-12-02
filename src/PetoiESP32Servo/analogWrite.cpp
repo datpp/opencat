@@ -6,14 +6,17 @@
  */
 
 #include "analogWrite.h"
+#include "soc/soc_caps.h"
 #include "ESP32PWM.h"
 boolean ESP32PWM::DISABLE_DAC=false;
 
 void analogWrite(uint8_t APin, uint16_t AValue) {
+#if SOC_DAC_SUPPORTED  // the original ESP32 has a DAC on GPIO 25/26; ESP32-S3 has none
 	if((APin== 25 ||APin==26)&&!ESP32PWM::DISABLE_DAC){
 		dacWrite(APin, AValue);
 		return;
 	}
+#endif
 	ESP32PWM* chan = pwmFactory(APin);
 	if (AValue == 0) {
 		if ((chan != NULL) && chan->attached()) {

@@ -38,8 +38,8 @@ typedef enum {
 
 class RgbUltrasonic {
 private:
-  byte SignalPin, RgbPin;
-  Adafruit_NeoPixel *mRgb;
+  byte SignalPin, RgbPin, EchoPin;
+  Adafruit_NeoPixel *mRgb = NULL;
 
 public:
   float FrontDistance;
@@ -48,9 +48,14 @@ public:
   long color(uint8_t red, uint8_t green, uint8_t blue) {
     return ((long)(red) << 16) + ((long)(green) << 8) + (long)(blue);
   }
-  RgbUltrasonic(byte signal_pin, byte rgb_pin) {
+  static const byte NO_PIN = 255;
+  // signal_pin: the single trigger/echo pin of the Petoi RGB ultrasonic module, or the Trig pin of a
+  //             4-pin HC-SR04 / RCWL-1601 when echo_pin is given.
+  // rgb_pin:    NeoPixel data pin of the Petoi module, or NO_PIN for sensors without LEDs.
+  RgbUltrasonic(byte signal_pin, byte rgb_pin, byte echo_pin = NO_PIN) {
     SignalPin = signal_pin;
     RgbPin = rgb_pin;
+    EchoPin = echo_pin;
     lastMeasurementTime = millis();
     measurementInterval = 20;
     Serial.println("set up ultrasonic sensor");
@@ -65,8 +70,13 @@ public:
       digitalWrite(SignalPin, HIGH);
       delayMicroseconds(20);
       digitalWrite(SignalPin, LOW);
-      pinMode(SignalPin, INPUT);
-      Time_Echo_us = pulseIn(SignalPin, HIGH);
+      if (EchoPin == NO_PIN) {
+        pinMode(SignalPin, INPUT);
+        Time_Echo_us = pulseIn(SignalPin, HIGH);
+      } else {
+        pinMode(EchoPin, INPUT);
+        Time_Echo_us = pulseIn(EchoPin, HIGH, 30000);  // ~5 m max; don't block for 1 s without an echo
+      }
       if ((Time_Echo_us < measurementInterval * 1000) && (Time_Echo_us > 1)) {  // max 172cm
         FrontDistance = Time_Echo_us / 58.00;
       }
@@ -75,6 +85,8 @@ public:
     return FrontDistance;
   }
   void SetupLED() {
+    if (RgbPin == NO_PIN)
+      return;
     mRgb = new Adafruit_NeoPixel(6, RgbPin, NEO_GRB + NEO_KHZ800);
     mRgb->begin();            // INITIALIZE NeoPixel strip object (REQUIRED)
     mRgb->show();             // Turn OFF all pixels ASAP
@@ -82,6 +94,8 @@ public:
     delay(100);
   }
   void SetRgbColor(E_RGB_INDEX index, long Color) {
+    if (!mRgb)
+      return;
     if (index == E_RGB_ALL)
       for (byte i = 0; i < 6; i++) {
         mRgb->setPixelColor(i, 0);
@@ -105,6 +119,8 @@ public:
     mRgb->show();
   }
   void SetRgbEffect(E_RGB_INDEX index, long Color, uint8_t effect) {
+    if (!mRgb)
+      return;
     switch ((E_RGB_EFFECT)effect) {
       case E_EFFECT_BREATHING:
         long rgb[3];

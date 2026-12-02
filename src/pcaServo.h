@@ -40,7 +40,9 @@ class Petoi_PWMServoDriver: public Adafruit_PWMServoDriver {
     long oscillatorFreq;
     float k_us2pulse;
     float b_offset;
-    float *k_angle2pulse;
+    float *k_angle2pulse;  // PCA9685 counts per degree, indexed by PCA channel
+    float *b_angle2pulse;  // PCA9685 counts at 0 degree, indexed by PCA channel
+    float minCount, maxCount;  // 500 us and 2500 us expressed in PCA9685 counts
 
     using Adafruit_PWMServoDriver::Adafruit_PWMServoDriver;
 
@@ -69,7 +71,10 @@ class Petoi_PWMServoDriver: public Adafruit_PWMServoDriver {
       k_us2pulse = microsecondsToPulse(1);
       //pulse = angle * k_angle2pulse + b_offset
       k_angle2pulse = new float[numServo];
+      b_angle2pulse = new float[numServo];
       b_offset = servoPWMFreq / DEFAULT_FREQ * SERVOMIN;
+      minCount = 500 * k_us2pulse;
+      maxCount = 2500 * k_us2pulse;
 
       for (int s = 0; s < numServo; s++) {
         ServoModel *model;
@@ -80,8 +85,12 @@ class Petoi_PWMServoDriver: public Adafruit_PWMServoDriver {
           case P1S:
             model = &servoP1S;
             break;
+          case P1L:
           case P2K:
             model = &servoP1L;
+            break;
+          default:
+            model = &servoG41;
             break;
         }
         calcAngleToPulseFactor(s, model->getAngleRange(), model->getMinPulse(), model->getMaxPulse());
@@ -106,12 +115,16 @@ class Petoi_PWMServoDriver: public Adafruit_PWMServoDriver {
     void calcAngleToPulseFactor(uint8_t servoNum, int angleRange = ANGLE_RANGE, int usMin = USMIN, int usMax = USMAX) {
       //  angle *  ______________k_angle2pulse______________ + _______________b_offset_______________
       // (angle * (usMax - usMin) / angleRange) * k_us2pulse + servoPWMFreq / DEFAULT_FREQ * SERVOMIN;
-      k_angle2pulse[PWM_pin[servoNum]] = (usMax - usMin) / angleRange * k_us2pulse;
+      // Convert in microseconds first, then to PCA9685 counts, so any PWM frequency works
+      // (the counts-per-microsecond factor is ~1 at 240 Hz but ~0.2 at 50 Hz).
+      k_angle2pulse[PWM_pin[servoNum]] = float(usMax - usMin) / angleRange * k_us2pulse;
+      b_angle2pulse[PWM_pin[servoNum]] = usMin * k_us2pulse;
       //      Serial.print(servoNum); Serial.print('\t');
       //      Serial.println(k_angle2pulse[PWM_pin[servoNum]]);
     }
     void writeAngle(uint8_t servoNum, float angle) {
-      int clipped = min(max(int(k_angle2pulse[PWM_pin[servoNum]] * angle + b_offset), 500), 2500);
+      float count = k_angle2pulse[PWM_pin[servoNum]] * angle + b_angle2pulse[PWM_pin[servoNum]];
+      int clipped = int(min(max(count, minCount), maxCount));  // keep the pulse within 500-2500 us
       setPWM(PWM_pin[servoNum], 0, clipped);
       //      if (servoNum == 8 || servoNum == 9 || servoNum == 10 || servoNum == 11) {
       //      if (servoNum == 12 || servoNum == 13 || servoNum == 14 || servoNum == 15) {

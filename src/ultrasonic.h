@@ -4,7 +4,9 @@
 
 #include "RgbUltrasonic.h"
 
-#ifdef BiBoard_V1_0
+#if defined ULTRASONIC_TRIG && defined ULTRASONIC_ECHO
+RgbUltrasonic ultrasonic(ULTRASONIC_TRIG, RgbUltrasonic::NO_PIN, ULTRASONIC_ECHO);  // 4-pin HC-SR04 / RCWL-1601
+#elif defined BiBoard_V1_0
 RgbUltrasonic ultrasonic(UART_RX2, UART_TX2);  //(UART_RX, UART_TX);  //(signal, RGB) use the Grove Tx Rx
 #else
 RgbUltrasonic ultrasonic(UART_RX2, UART_TX2);  //(signal, RGB) use the Grove Tx Rx

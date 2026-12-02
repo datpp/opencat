@@ -9,22 +9,32 @@
 
 // #define BiBoard_V0_1  //ESP32 Board with 12 channels of built-in PWM for joints
 // #define BiBoard_V0_2
-#define BiBoard_V1_0
 // #define BiBoard2  //ESP32 Board with 16 channels of PCA9685 PWM for joints
+// #define DIY_S3_PCA9685  // ESP32-S3 DevKitC + PCA9685 + GY-521, see docs/DIY_S3_PCA9685.md
+#if !defined BiBoard_V0_1 && !defined BiBoard_V0_2 && !defined BiBoard2 && !defined DIY_S3_PCA9685
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+#define DIY_S3_PCA9685  // compiling for an ESP32-S3 selects the DIY board automatically
+#else
+#define BiBoard_V1_0
+#endif
+#endif
+// #define IMU_ROTATE_180  // DIY boards: uncomment if the IMU is mounted rotated 180 degrees (balancing reacts backwards)
 //***********************
 
 // Send '!' token to reset the birthmark in the EEPROM so that the robot will restart to reset
 // #define AUTO_INIT  //activate it to automatically reset joint and imu calibration without prompts
 
 // you can also activate the following modes by the 'X' token defined in src/OpenCat.h
+#ifndef DIY_S3_PCA9685  // these need Petoi modules / analog sockets the DIY board doesn't have
 #define VOICE                     // Petoi Grove voice module
-#define ULTRASONIC                // for Petoi RGB ultrasonic distance sensor
 #define PIR                       // for PIR (Passive Infrared) sensor
 #define DOUBLE_TOUCH              // for double touch sensor
 #define DOUBLE_LIGHT              // for double light sensor
 #define DOUBLE_INFRARED_DISTANCE  // for double distance sensor
-#define GESTURE                   // for Gesture module
 #define CAMERA                    // for Mu Vision camera
+#endif
+#define ULTRASONIC                // for Petoi RGB ultrasonic distance sensor (or HC-SR04 / RCWL-1601 on DIY_S3_PCA9685)
+#define GESTURE                   // for Gesture module
 #define QUICK_DEMO                // for quick demo
 // #define ROBOT_ARM                 // for attaching head clip arm
 #include "src/OpenCat.h"

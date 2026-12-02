@@ -842,6 +842,39 @@ bool listEspPartitions()
     }
 }
 
+// NVS iterator API changed in ESP-IDF 5 (Arduino-ESP32 core 3.x): find/next return esp_err_t
+// and pass the iterator by pointer. These wrappers keep the IDF 4 call style for both versions.
+static nvs_iterator_t nvsEntryFindCompat(const char *part, const char *ns, nvs_type_t type)
+{
+#if ESP_IDF_VERSION_MAJOR >= 5
+  nvs_iterator_t it = NULL;
+  if ( nvs_entry_find(part, ns, type, &it) != ESP_OK )
+    {
+      if ( it != NULL )
+        nvs_release_iterator(it);
+      return NULL;
+    }
+  return it;
+#else
+  return nvs_entry_find(part, ns, type);
+#endif
+}
+
+static nvs_iterator_t nvsEntryNextCompat(nvs_iterator_t it)
+{
+#if ESP_IDF_VERSION_MAJOR >= 5
+  esp_err_t err = nvs_entry_next(&it);  // releases it and sets it to NULL at the end of the list
+  if ( err != ESP_OK && it != NULL )
+    {
+      nvs_release_iterator(it);
+      it = NULL;
+    }
+  return it;
+#else
+  return nvs_entry_next(it);
+#endif
+}
+
 bool listUniqueNvsNamespaces()
 {
   // Created by este este
@@ -857,7 +890,7 @@ bool listUniqueNvsNamespaces()
     }
 
   // Create an iterator for entries in NVS
-  nvs_iterator_t it = nvs_entry_find(NVS_DEFAULT_PART_NAME, NULL, NVS_TYPE_ANY);
+  nvs_iterator_t it = nvsEntryFindCompat(NVS_DEFAULT_PART_NAME, NULL, NVS_TYPE_ANY);
   if ( it == NULL )
     {
       Serial.println("\nNo namespaces found.");
@@ -879,7 +912,7 @@ bool listUniqueNvsNamespaces()
           Serial.printf("- Namespace: %s\n", info.namespace_name);
         }
 
-      it = nvs_entry_next(it);
+      it = nvsEntryNextCompat(it);
     }
   return defaultNvsNameSpaceFoundQ;
 }
@@ -891,7 +924,7 @@ bool listNamespacesWithKeysAndValues(const char *partition_label)
   bool             successQ = false;
 
   std::set<String> uniqueNamespaces;  // Store unique namespace names
-  nvs_iterator_t   it = nvs_entry_find(partition_label, NULL, NVS_TYPE_ANY);
+  nvs_iterator_t   it = nvsEntryFindCompat(partition_label, NULL, NVS_TYPE_ANY);
   if ( it == NULL )
     {
       Serial.printf("\nNo namespaces found in partition '%s'\n", partition_label);
@@ -911,7 +944,7 @@ bool listNamespacesWithKeysAndValues(const char *partition_label)
           Serial.printf("\nNamespace: %s\n", info.namespace_name);
           listKeysAndValues(partition_label, info.namespace_name);
         }
-      it = nvs_entry_next(it);
+      it = nvsEntryNextCompat(it);
     }
   return successQ;
 }
@@ -934,7 +967,7 @@ bool listKeysAndValues(const char *partition_label, const char *namespace_name)
 
   Serial.printf("Keys and values in namespace '%s':\n", namespace_name);
 
-  nvs_iterator_t it = nvs_entry_find(partition_label, namespace_name, NVS_TYPE_ANY);
+  nvs_iterator_t it = nvsEntryFindCompat(partition_label, namespace_name, NVS_TYPE_ANY);
   while ( it != NULL )
     {
       successQ = true;
@@ -1046,7 +1079,7 @@ bool listKeysAndValues(const char *partition_label, const char *namespace_name)
             Serial.printf("  Unsupported type\n");
             break;
         }
-      it = nvs_entry_next(it);
+      it = nvsEntryNextCompat(it);
     }
   nvs_close(handle);
   return successQ;

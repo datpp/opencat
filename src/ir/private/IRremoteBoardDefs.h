@@ -873,9 +873,10 @@ static void timerConfigNormal() {
 #define LEDCHANNEL 0 // The channel used for PWM 0 to 7 are high speed PWM channels
 #endif
 
+#include "../../PetoiESP32Servo/ledcCompat.h"  // core 2.x/3.x LEDC compatibility
 #define TIMER_RESET
-#define TIMER_ENABLE_PWM    ledcWrite(LEDCHANNEL, DUTY_CYCLE) // we must use channel here not pin number
-#define TIMER_DISABLE_PWM   ledcWrite(LEDCHANNEL, 0)
+#define TIMER_ENABLE_PWM    ledcCompatWriteChannel(LEDCHANNEL, DUTY_CYCLE) // we must use channel here not pin number
+#define TIMER_DISABLE_PWM   ledcCompatWriteChannel(LEDCHANNEL, 0)
 
 #ifdef ISR
 #undef ISR

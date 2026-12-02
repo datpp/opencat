@@ -71,6 +71,8 @@
 #define BOARD "B01"
 #elif defined BiBoard_V0_2
 #define BOARD "B02"
+#elif defined DIY_S3_PCA9685
+#define BOARD "S3D"
 #elif defined BiBoard_V1_0
 #define BOARD "B10"
 #else
@@ -87,14 +89,21 @@ String uniqueName = "";
 
 #define BIRTHMARK '@'  // Send '!' token to reset the birthmark in the EEPROM so that the robot will know to restart and reset
 #define BT_BLE  // toggle Bluetooth Low Energy (BLE）
+#include "soc/soc_caps.h"
+#if SOC_BT_CLASSIC_SUPPORTED  // ESP32-S3/C3 only have BLE; Bluetooth Classic (SPP) exists on the original ESP32 only
 #define BT_SSP  // toggle Bluetooth Secure Simple Pairing (BT_SSP)
+#endif
 // #define WIFI_MANAGER  // toggle WiFi Manager. It should be always off for now
 #define WEB_SERVER // toggle web server
 // #define SHOW_FPS // toggle FPS display
 #ifndef VT
 #define GYRO_PIN  // toggle the Inertia Measurement Unit (IMU), i.e. the gyroscope
 #endif
-#define SERVO_FREQ 240
+#ifdef DIY_S3_PCA9685
+#define SERVO_FREQ 50  // analog hobby servos (MG90S / SG90) expect a 20 ms frame
+#else
+#define SERVO_FREQ 240  // Petoi digital servos
+#endif
 
 // Tutorial: https://bittle.petoi.com/11-tutorial-on-creating-new-skills
 #ifdef NYBBLE
@@ -216,6 +225,7 @@ const uint8_t PWM_pin[PWM_NUM] = {
 };
 
 #elif defined BiBoard2
+#define PCA9685_SERVO
 #define PWM_NUM 16
 #define INTERRUPT_PIN 27  // use pin 2 on Arduino Uno & most boards
 #define BUZZER 14
@@ -238,6 +248,47 @@ const uint8_t PWM_pin[PWM_NUM] = {
   //                                  13,       10,     6,    2,     //shoulder roll
   //                                  14,        9,     5,    1,     //shoulder pitch
     15, 8, 7, 0  // knee
+};
+
+#elif defined DIY_S3_PCA9685
+/* DIY board: ESP32-S3-DevKitC-1 (N16R8) + PCA9685 (I2C 0x40) + GY-521/MPU6050 (I2C 0x68)
+   Pin plan (avoid 0/3/45/46 strapping, 19/20 USB, 26-37 flash + octal PSRAM, 43/44 UART0):
+     I2C SDA 8, SCL 9        PCA9685 + GY-521 share the bus
+     GPIO 10                 MPU6050 INT (optional, the current IMU code polls)
+     GPIO 11 / 12            RCWL-1601 Trig / Echo
+     GPIO 14                 optional passive buzzer
+     GPIO 1 (ADC1_CH0)       battery voltage through a 20k (top) / 10k (bottom) divider
+     GPIO 2 (ADC1_CH1)       spare analog input (ANALOG1)
+     GPIO 17 / 18            Serial2 RX / TX (Grove serial "XS" for an external host)
+     GPIO 48                 on-board RGB LED (DevKitC-1 v1.0; v1.1 boards use 38)
+   Reserved for the I2S audio added later (Xiaozhi-style wiring):
+     INMP441: WS 4, SCK 5, SD 6      MAX98357A: DIN 7, BCLK 15, LRC 16
+   Servo wiring: joint N -> PCA9685 channel N (head = 0, shoulders 8-11, knees 12-15).
+*/
+#define PCA9685_SERVO
+#define PWM_NUM 16
+#define I2C_SDA 8
+#define I2C_SCL 9
+#define INTERRUPT_PIN 10
+#define ULTRASONIC_TRIG 11
+#define ULTRASONIC_ECHO 12
+#define BUZZER 14
+#define VOLTAGE 1
+#define LOW_VOLTAGE 7.0  // for 2S 7.4V power
+#define NO_BATTERY_VOLTAGE 6.8
+#define LOW_VOLTAGE2 5.0  // for 6V power
+#define NO_BATTERY_VOLTAGE2 4.8
+#define ANALOG1 2  // ADC1_CH1, spare analog input (used by the "XQ" quick demo as a touch pad)
+#define UART_RX2 17
+#define UART_TX2 18
+#define NEOPIXEL_PIN 48
+#define IMU_MPU6050
+
+const uint8_t PWM_pin[PWM_NUM] = {
+    0,  1,  2,  3,   // head pan, head tilt, tail, (unused)
+    4,  5,  6,  7,   // shoulder roll (unused on Bittle)
+    8,  9,  10, 11,  // shoulder pitch: LF, RF, RB, LB
+    12, 13, 14, 15   // knee: LF, RF, RB, LB
 };
 
 #endif
@@ -263,6 +314,12 @@ enum ServoModel_t {
   P50
 };
 
+#ifdef DIY_S3_PCA9685  // MG90S / SG90: 180 degrees, 500-2500 us
+#undef REGULAR
+#undef KNEE
+#define REGULAR G41
+#define KNEE G41
+#endif
 ServoModel_t servoModelList[] = {REGULAR, REGULAR, REGULAR, REGULAR, REGULAR, REGULAR, REGULAR, REGULAR,
                                  REGULAR, REGULAR, REGULAR, REGULAR, KNEE,    KNEE,    KNEE,    KNEE};
 
@@ -514,6 +571,9 @@ String moduleNames[] = {"Grove_Serial", "Voice",      "Double_Touch", "Double_Li
                         "BackTouch",    "Ultrasonic", "Gesture",      "Camera",        "Quick_Demo"};
 #ifdef NYBBLE
 bool moduleActivatedQ[] = {0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0};
+#elif defined DIY_S3_PCA9685
+// no Petoi voice module or back touch on the DIY board; enable extras at runtime, e.g. "XU" for the ultrasonic sensor
+bool moduleActivatedQ[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 #else
 #ifdef BiBoard_V1_0 
 // default enable Grove_Serial + Voice + BackTouch (BiBoard_V1_0: Serial2 / Serial1 / pin 38 — no UART conflict)
@@ -551,7 +611,16 @@ int runDelay = delayMid;
 #ifdef NYBBLE
 int8_t middleShift[] = {0, 15, 0, 0, -45, -45, -45, -45, 10, 10, -10, -10, -30, -30, 30, 30};
 #elif defined BITTLE
-#ifndef MINI
+#if defined DIY_S3_PCA9685 && !defined MINI
+// 180-degree hobby servos only cover a 180-degree window around their middle, versus 270 degrees
+// for Petoi's P1L. These shifts center that window on the angles Bittle's skills actually use
+// (front shoulders -90..90, back shoulders -45..135, knees -80..100). With the stock shifts
+// 77 of 93 skills would clip; with these, 14 do (mostly flips, backflips and recovery).
+int8_t middleShift[] = { 0, -90, 0, 0,
+                         -45, -45, -45, -45,
+                         0, 0, -45, -45,
+                         -10, -10, -10, -10 };
+#elif !defined MINI
 int8_t middleShift[] = { 0, -90, 0, 0,
                          -45, -45, -45, -45,
                          55, 55, -55, -55,
@@ -658,11 +727,12 @@ void initRobot() {
 #ifdef VOLTAGE
   lowBattery();
 #endif
-  // #ifdef BiBoard_V1_0
-  //   Wire.begin(22, 21);
-  // #else
+#ifdef I2C_SDA
+  Wire.begin(I2C_SDA, I2C_SCL);
+  Wire.setClock(400000);  // PCA9685 and MPU6050 both support fast-mode I2C
+#else
   Wire.begin();
-  // #endif
+#endif
   SoftwareVersion = SoftwareVersion + BOARD + "_" + DATE;
   PTL('k');
   PTLF("Flush the serial buffer...");

@@ -5,7 +5,7 @@ ServoModel servoG41(180, SERVO_FREQ, 500, 2500);
 ServoModel servoP1S(290, SERVO_FREQ, 500, 2500);  // 1s/4 = 250ms 250ms/2500us=100Hz
 ServoModel servoP1L(270, SERVO_FREQ, 500, 2500);
 ServoModel servoP50(120, SERVO_FREQ, 900, 2100);
-#ifdef BiBoard2
+#ifdef PCA9685_SERVO
 #include "pcaServo.h"
 #endif
 

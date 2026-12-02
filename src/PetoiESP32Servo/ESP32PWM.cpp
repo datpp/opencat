@@ -47,14 +47,14 @@ ESP32PWM::ESP32PWM() {
 
 ESP32PWM::~ESP32PWM() {
 	if (attached()) {
-		ledcDetachPin(pin);
+		ledcCompatDetachPin(pin);
 	}
 	deallocate();
 }
 
 double ESP32PWM::_ledcSetupTimerFreq(uint8_t chan, double freq,
 		uint8_t bit_num) {
-	return ledcSetup(chan, freq, bit_num);
+	return ledcCompatSetup(chan, freq, bit_num);
 
 }
 
@@ -145,12 +145,12 @@ double ESP32PWM::setup(double freq, uint8_t resolution_bits) {
 
 	resolutionBits = resolution_bits;
 	if (attached()) {
-		ledcDetachPin(pin);
-		double val = ledcSetup(getChannel(), freq, resolution_bits);
+		ledcCompatDetachPin(pin);
+		double val = ledcCompatSetup(getChannel(), freq, resolution_bits);
 		attachPin(pin);
 		return val;
 	}
-	return ledcSetup(getChannel(), freq, resolution_bits);
+	return ledcCompatSetup(getChannel(), freq, resolution_bits);
 }
 double ESP32PWM::getDutyScaled() {
 	return mapf((double) myDuty, 0, (double) ((1 << resolutionBits) - 1), 0.0,
@@ -161,17 +161,20 @@ void ESP32PWM::writeScaled(double duty) {
 }
 void ESP32PWM::write(uint32_t duty) {
 	myDuty = duty;
-	ledcWrite(getChannel(), duty);
+	ledcCompatWriteChannel(getChannel(), duty);
 }
 void ESP32PWM::adjustFrequencyLocal(double freq, double dutyScaled) {
 	timerFreqSet[getTimer()] = (long) freq;
 	myFreq = freq;
 	if (attached()) {
-		ledcDetachPin(pin);
+		ledcCompatDetachPin(pin);
 		// Remove the PWM during frequency adjust
 		_ledcSetupTimerFreq(getChannel(), freq, resolutionBits);
 		writeScaled(dutyScaled);
-		ledcAttachPin(pin, getChannel()); // re-attach the pin after frequency adjust
+		ledcCompatAttachPin(pin, getChannel()); // re-attach the pin after frequency adjust
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+		writeScaled(dutyScaled);  // core 3.x resets the duty when a pin is (re)attached
+#endif
 	} else {
 		_ledcSetupTimerFreq(getChannel(), freq, resolutionBits);
 		writeScaled(dutyScaled);
@@ -220,7 +223,11 @@ double ESP32PWM::writeNote(note_t note, uint8_t octave) {
 	return writeTone(noteFreq);
 }
 uint32_t ESP32PWM::read() {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+	return ledcRead(pin);  // core 3.x reads by pin
+#else
 	return ledcRead(getChannel());
+#endif
 }
 double ESP32PWM::readFreq() {
 	return myFreq;
@@ -233,7 +240,7 @@ void ESP32PWM::attachPin(uint8_t pin) {
 
 	if (hasPwm(pin)) {
 		attach(pin);
-		ledcAttachPin(pin, getChannel());
+		ledcCompatAttachPin(pin, getChannel());
 	} else {
 		Serial.println(
 				"ERROR PWM channel unavailible on pin requested! " + String(pin)
@@ -254,7 +261,7 @@ void ESP32PWM::attachPin(uint8_t pin, double freq, uint8_t resolution_bits) {
 	attachPin(pin);
 }
 void ESP32PWM::detachPin(int pin) {
-	ledcDetachPin(pin);
+	ledcCompatDetachPin(pin);
 	deallocate();
 }
 /* Side effects of frequency changes happen because of shared timers
