@@ -1,0 +1,5 @@
+[submodule "ai/xiaozhi-esp32"]
+	path = ai/xiaozhi-esp32
+	url = https://github.com/78/xiaozhi-esp32.git
+	shallow = true
+	ignore = dirty

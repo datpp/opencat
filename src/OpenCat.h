@@ -88,13 +88,17 @@ String uniqueName = "";
 // #define I2C_EEPROM_ADDRESS 0x54  // Address of i2c eeprom chip
 
 #define BIRTHMARK '@'  // Send '!' token to reset the birthmark in the EEPROM so that the robot will know to restart and reset
+#ifndef AI_BRIDGE  // with the AI assistant, Wi-Fi belongs to Xiaozhi; BLE is left off to save RAM
 #define BT_BLE  // toggle Bluetooth Low Energy (BLE）
+#endif
 #include "soc/soc_caps.h"
 #if SOC_BT_CLASSIC_SUPPORTED  // ESP32-S3/C3 only have BLE; Bluetooth Classic (SPP) exists on the original ESP32 only
 #define BT_SSP  // toggle Bluetooth Secure Simple Pairing (BT_SSP)
 #endif
 // #define WIFI_MANAGER  // toggle WiFi Manager. It should be always off for now
+#ifndef AI_BRIDGE
 #define WEB_SERVER // toggle web server
+#endif
 // #define SHOW_FPS // toggle FPS display
 #ifndef VT
 #define GYRO_PIN  // toggle the Inertia Measurement Unit (IMU), i.e. the gyroscope
@@ -281,7 +285,9 @@ const uint8_t PWM_pin[PWM_NUM] = {
 #define ANALOG1 2  // ADC1_CH1, spare analog input (used by the "XQ" quick demo as a touch pad)
 #define UART_RX2 17
 #define UART_TX2 18
+#ifndef AI_BRIDGE  // the assistant uses the on-board LED for its own status
 #define NEOPIXEL_PIN 48
+#endif
 #define IMU_MPU6050
 
 const uint8_t PWM_pin[PWM_NUM] = {
@@ -702,6 +708,7 @@ int balanceSlope[2] = {1, 1};  // roll, pitch
 #include "configConstants.h"
 #include "bluetoothManager.h"
 #include "io.h"
+#include "aiBridge.h"  // AI_BRIDGE: commands from an on-board AI assistant (Xiaozhi)
 #ifdef GYRO_PIN
 #include "imu.h"
 #endif

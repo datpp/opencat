@@ -1,4 +1,6 @@
 #include "petoi_icm42670p.h"
+#include <cmath>
+using std::isfinite;  // newer toolchains (GCC 15) no longer put isfinite in the global namespace
 
 imu42670p::imu42670p(TwoWire &i2c, bool address_lsb)
     : ICM42670(i2c, address_lsb)

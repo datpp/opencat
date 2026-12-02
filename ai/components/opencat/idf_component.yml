@@ -1,0 +1,4 @@
+dependencies:
+  # 3.3.x supports ESP-IDF 6.1 and, unlike 4.0.0, does not pin espressif/esp-sr on IDF 6
+  # (Xiaozhi needs esp-sr ==2.4.7; arduino-esp32 4.0.0 needs ^2.5.3).
+  espressif/arduino-esp32: "~3.3.13"

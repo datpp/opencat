@@ -447,6 +447,10 @@ void read_serial() {
     // source = "SER";
   }
 #endif
+#ifdef AI_BRIDGE
+  if (!serialPort && aiBridge.available())
+    serialPort = &aiBridge;
+#endif
   if (serialPort) {
     int firstByte = serialPort->read();
 #if defined BiBoard_V0_1 || defined BiBoard_V0_2

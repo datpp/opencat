@@ -309,6 +309,12 @@ public:
             serialPort = &Serial;
             source = "Serial";
           }
+#ifdef AI_BRIDGE
+        if (!serialPort && aiBridge.available()) {
+          serialPort = &aiBridge;
+          source = "AI";
+        }
+#endif
         if (serialPort                                                                     // user input
             || (gyroBalanceQ                                                               // the IMU should be used for balancing
                 && ((imuException != IMU_EXCEPTION_FLIPPED && !strcmp(skillName, "rc"))    // recovered during recover
